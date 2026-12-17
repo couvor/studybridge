@@ -46,7 +46,7 @@ export default async function GatePage({
               type="password"
               autoFocus
               required
-              className="input w-[300px] max-w-full"
+              className="input w-[300px]! max-w-full"
               placeholder="· · · · · · · ·"
             />
           </div>
