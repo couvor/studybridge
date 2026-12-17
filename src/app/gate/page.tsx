@@ -1,4 +1,5 @@
 import { gateAction } from "@/app/actions/auth";
+import SubmitButton from "@/components/SubmitButton";
 import Turnstile from "@/components/Turnstile";
 
 export const metadata = { title: "私有访问 · 学桥" };
@@ -16,6 +17,7 @@ export default async function GatePage({
 }) {
   const { error, next, t } = await searchParams;
   const siteKey = process.env.TURNSTILE_SITE_KEY;
+  const hcaptchaSiteKey = process.env.HCAPTCHA_SITE_KEY;
   return (
     <main className="relative min-h-svh flex items-center justify-center overflow-hidden px-6">
       <div className="ghost absolute text-[26vw] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-60">
@@ -44,15 +46,22 @@ export default async function GatePage({
               type="password"
               autoFocus
               required
-              className="input"
+              className="input w-[300px] max-w-full"
               placeholder="· · · · · · · ·"
             />
           </div>
-          {siteKey && <Turnstile key={t ?? "init"} siteKey={siteKey} action="sb-gate" />}
+          {(siteKey || hcaptchaSiteKey) && (
+            <Turnstile
+              key={t ?? "init"}
+              siteKey={siteKey ?? ""}
+              hcaptchaSiteKey={hcaptchaSiteKey}
+              action="sb-gate"
+            />
+          )}
           {error && (
             <p className="mono text-[11px] tracking-[0.15em] text-[#e0666a]">{ERRORS[error] ?? "验证失败，请重试"}</p>
           )}
-          <button className="btn btn-primary w-full mt-2">验证进入</button>
+          <SubmitButton className="btn btn-primary w-full mt-2">验证进入</SubmitButton>
         </form>
 
         <p className="mono text-[9px] tracking-[0.25em] text-dim mt-10">
