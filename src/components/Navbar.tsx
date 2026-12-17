@@ -96,9 +96,9 @@ export default function Navbar({ session, unread = 0 }: { session: NavSession; u
           onMouseMove={onMove}
           className="glass rounded-2xl h-14 flex items-center justify-between gap-3 px-4 lg:px-5"
         >
-          <Link href={home} className="flex items-baseline gap-2.5 group" onClick={() => setOpen(false)}>
-            <span className="font-serifcn font-black text-[17px] tracking-wide">学桥</span>
-            <span className="mono text-[9px] tracking-[0.3em] text-dim group-hover:text-accent-soft transition-colors">
+          <Link href={home} className="flex shrink-0 items-baseline gap-2.5 group" onClick={() => setOpen(false)}>
+            <span className="whitespace-nowrap font-serifcn font-black text-[17px] tracking-wide">学桥</span>
+            <span className="mono whitespace-nowrap text-[9px] tracking-[0.3em] text-dim group-hover:text-accent-soft transition-colors">
               STUDYBRIDGE
             </span>
           </Link>
@@ -109,7 +109,7 @@ export default function Navbar({ session, unread = 0 }: { session: NavSession; u
             <Link href="/#trust" className="link-slide">互信机制</Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
             {session ? (
               <>
@@ -123,7 +123,7 @@ export default function Navbar({ session, unread = 0 }: { session: NavSession; u
                     <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-accent-soft shadow-[0_0_8px_var(--accent-soft)]" />
                   )}
                 </Link>
-                <Link href={home} className="hidden md:inline-flex btn btn-sm">
+                <Link href={home} className="btn btn-sm max-md:hidden!">
                   {consoleLabel}
                 </Link>
                 <form action={logoutAction} className="hidden md:block">
