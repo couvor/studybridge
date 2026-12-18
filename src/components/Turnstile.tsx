@@ -96,19 +96,33 @@ export default function Turnstile({
   const fallbackTimer = useRef<number | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
+  // 回调存活标记用 ref：fallback effect 在 status 变为 verifying 时会 cleanup，
+  // 若回调闭包捕获 effect 局部 alive，cleanup 后 alive 永远为 false，
+  // hCaptcha 通过后 callback 直接 return，token 永不写入表单（口令门点提交无反应）。
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // 把 token 写进表单统一字段（供服务端读取与提交守卫识别）。
   function stashToken(token: string) {
     const form = hostRef.current?.closest("form");
     if (!form) return;
-    let input = form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
-    if (!input) {
-      input = document.createElement("input");
+    const inputs = form.querySelectorAll<HTMLInputElement>('input[name="cf-turnstile-response"]');
+    if (inputs.length === 0) {
+      const input = document.createElement("input");
       input.type = "hidden";
       input.name = "cf-turnstile-response";
+      input.value = token;
       form.appendChild(input);
+    } else {
+      inputs.forEach((input) => {
+        input.value = token;
+      });
     }
-    input.value = token;
   }
 
   useEffect(() => {
@@ -134,6 +148,7 @@ export default function Turnstile({
     }
 
     function renderHcaptcha() {
+      if (provider.current === "hcaptcha" && widgetId.current) return;
       if (!alive || !hostRef.current || !hcaptchaSiteKey) {
         if (alive) setStatus("error");
         return;
@@ -149,18 +164,18 @@ export default function Turnstile({
         size: "flexible",
         language: "zh-CN",
         callback: (token: string) => {
-          if (!alive) return;
+          if (!mountedRef.current) return;
           stashToken(token);
           setStatus("ready");
         },
         "expired-callback": () => {
-          if (!alive) return;
+          if (!mountedRef.current) return;
           setStatus("verifying");
           if (widgetId.current && window.hcaptcha) {
             try { window.hcaptcha.reset(widgetId.current); } catch {}
           }
         },
-        "error-callback": () => { if (alive) setStatus("fallback-error"); },
+        "error-callback": () => { if (mountedRef.current) setStatus("fallback-error"); },
       });
       setStatus("verifying");
     }
@@ -233,7 +248,6 @@ export default function Turnstile({
   // status 进入 fallback 时挂载 hCaptcha（由 error-callback 触发，非加载失败路径）。
   useEffect(() => {
     if (status !== "fallback" || !hcaptchaSiteKey) return;
-    let alive = true;
     const loadHcaptcha = () =>
       withRetry(() => loadScriptOnce(HC_SCRIPT_SRC, () => !!window.hcaptcha, "hCaptcha"),
         () => !!window.hcaptcha, "hCaptcha");
@@ -245,7 +259,8 @@ export default function Turnstile({
       }
     } catch {}
     loadHcaptcha().then(() => {
-      if (!alive || !hostRef.current || !window.hcaptcha) return;
+      if (!mountedRef.current || !hostRef.current || !window.hcaptcha) return;
+      if (provider.current === "hcaptcha" && widgetId.current) return;
       provider.current = "hcaptcha";
       const light = typeof document !== "undefined" && document.documentElement.classList.contains("light");
       widgetId.current = window.hcaptcha.render(hostRef.current, {
@@ -254,22 +269,21 @@ export default function Turnstile({
         size: "flexible",
         language: "zh-CN",
         callback: (token: string) => {
-          if (!alive) return;
+          if (!mountedRef.current) return;
           stashToken(token);
           setStatus("ready");
         },
         "expired-callback": () => {
-          if (!alive) return;
+          if (!mountedRef.current) return;
           setStatus("verifying");
           if (widgetId.current && window.hcaptcha) {
             try { window.hcaptcha.reset(widgetId.current); } catch {}
           }
         },
-        "error-callback": () => { if (alive) setStatus("fallback-error"); },
+        "error-callback": () => { if (mountedRef.current) setStatus("fallback-error"); },
       });
       setStatus("verifying");
-    }).catch(() => { if (alive) setStatus("fallback-error"); });
-    return () => { alive = false; };
+    }).catch(() => { if (mountedRef.current) setStatus("fallback-error"); });
   }, [status, hcaptchaSiteKey]);
 
   // 提交守卫：捕获阶段抢在 React 的 form action 之前，token 为空就拦下。
@@ -280,6 +294,13 @@ export default function Turnstile({
     const guard = (e: Event) => {
       const input = form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
       if (input && input.value) return;
+      const hc = form.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+        'textarea[name="h-captcha-response"], input[name="h-captcha-response"]'
+      );
+      if (hc && hc.value) {
+        stashToken(hc.value);
+        return;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
       setStatus((prev) => (prev === "error" || prev === "fallback-error" ? prev : "waiting"));
