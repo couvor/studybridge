@@ -61,7 +61,7 @@ export default async function GatePage({
           {error && (
             <p className="mono text-[11px] tracking-[0.15em] text-[#e0666a]">{ERRORS[error] ?? "验证失败，请重试"}</p>
           )}
-          <SubmitButton className="btn btn-primary w-full mt-2">验证进入</SubmitButton>
+          <SubmitButton className="btn btn-primary w-[300px]! max-w-full mt-2">验证进入</SubmitButton>
         </form>
 
         <p className="mono text-[9px] tracking-[0.25em] text-dim mt-10">

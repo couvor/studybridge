@@ -182,8 +182,9 @@ export default function Turnstile({
           action,
           theme: light ? "light" : "dark",
           language: "zh-cn",
-          callback: () => {
+          callback: (token: string) => {
             cancelFallback();
+            if (token) stashToken(token);
             if (alive) setStatus("ready");
           },
           "error-callback": () => {
