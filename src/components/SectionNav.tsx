@@ -22,7 +22,7 @@ export default function SectionNav({ items }: { items: NavItem[] }) {
         ))}
       </nav>
       {/* 移动端横滑 */}
-      <nav className="lg:hidden flex gap-2 overflow-x-auto -mx-6 px-6 pb-2 mb-6 border-b border-line">
+      <nav className="side-nav-mobile lg:hidden flex gap-2 overflow-x-auto -mx-6 px-6 pb-2 mb-6 border-b border-line">
         {items.map((it) => (
           <Link
             key={it.href}

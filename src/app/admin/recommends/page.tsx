@@ -36,6 +36,7 @@ export default async function AdminRecommendsPage({
       where: { auditStatus: "APPROVED" },
       include: { user: true, subjects: true },
       orderBy: { ratingAvg: "desc" },
+      take: 200,
     }),
     db.order.findMany({
       where: { matchSource: "ADMIN_RECOMMEND" },
