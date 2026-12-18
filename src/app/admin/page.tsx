@@ -135,25 +135,25 @@ export default async function AdminHome() {
     {
       title: "撮合单状态",
       items: [
-        { label: "进行中", value: countOf(orderStatusGroups, "ACTIVE", "status"), color: "var(--accent)" },
-        { label: "已完结", value: countOf(orderStatusGroups, "FINISHED", "status"), color: "var(--ok)" },
-        { label: "已取消", value: countOf(orderStatusGroups, "CANCELLED", "status"), color: "var(--dim)" },
+        { label: "进行中", value: countOf(orderStatusGroups, "ACTIVE", "status"), color: "#0d9488" },
+        { label: "已完结", value: countOf(orderStatusGroups, "FINISHED", "status"), color: "#7fc8d8" },
+        { label: "已取消", value: countOf(orderStatusGroups, "CANCELLED", "status"), color: "#94a3b8" },
       ],
     },
     {
       title: "需求审核状态",
       items: [
-        { label: "待审核", value: countOf(demandReviewGroups, "PENDING", "reviewStatus"), color: "var(--warn)" },
-        { label: "已通过", value: countOf(demandReviewGroups, "APPROVED", "reviewStatus"), color: "var(--ok)" },
-        { label: "未通过", value: countOf(demandReviewGroups, "REJECTED", "reviewStatus"), color: "var(--danger)" },
+        { label: "待审核", value: countOf(demandReviewGroups, "PENDING", "reviewStatus"), color: "#d97706" },
+        { label: "已通过", value: countOf(demandReviewGroups, "APPROVED", "reviewStatus"), color: "#0d9488" },
+        { label: "未通过", value: countOf(demandReviewGroups, "REJECTED", "reviewStatus"), color: "#94a3b8" },
       ],
     },
     {
       title: "教员认证状态",
       items: [
-        { label: "待审核", value: countOf(tutorAuditGroups, "PENDING", "auditStatus"), color: "var(--warn)" },
-        { label: "已认证", value: countOf(tutorAuditGroups, "APPROVED", "auditStatus"), color: "var(--ok)" },
-        { label: "已驳回", value: countOf(tutorAuditGroups, "REJECTED", "auditStatus"), color: "var(--danger)" },
+        { label: "待审核", value: countOf(tutorAuditGroups, "PENDING", "auditStatus"), color: "#d97706" },
+        { label: "已认证", value: countOf(tutorAuditGroups, "APPROVED", "auditStatus"), color: "#0d9488" },
+        { label: "已驳回", value: countOf(tutorAuditGroups, "REJECTED", "auditStatus"), color: "#94a3b8" },
       ],
     },
   ];
@@ -233,7 +233,7 @@ export default async function AdminHome() {
                       className="h-full rounded-full"
                       style={{
                         width: `${Math.max(4, (s.value / subjectMax) * 100)}%`,
-                        background: "var(--accent)",
+                        background: "linear-gradient(90deg, #7fc8d8, #0d9488)",
                       }}
                     />
                   </div>
