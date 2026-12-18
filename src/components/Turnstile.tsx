@@ -312,7 +312,7 @@ export default function Turnstile({
       )}
       {status === "waiting" && (
         <p
-          className="glass mt-2 rounded-md border border-[#e0666a]/40 px-3.5 py-2.5 text-[13px] leading-relaxed text-[#e0666a] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(0,0,0,0.12)]"
+          className="bg-white mt-2 rounded-md border border-[#e0666a]/40 px-3.5 py-2.5 text-[13px] leading-relaxed text-[#e0666a] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(0,0,0,0.12)]"
           role="status"
         >
           人机验证尚未完成，请稍候再试

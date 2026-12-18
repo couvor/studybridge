@@ -3,24 +3,56 @@ import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { reviewDemandAction } from "@/app/actions/admin";
 import { DEMAND_STATUS, REVIEW_STATUS, MODE_LABEL, fmtDate } from "@/lib/constants";
+import Pagination, { parsePage } from "@/components/admin/Pagination";
+
+const PAGE_SIZE = 10;
 
 export const metadata = { title: "需求审核 · 学桥" };
 
 export default async function AdminDemandsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ r?: string; done?: string; error?: string }>;
+  searchParams: Promise<{ r?: string; q?: string; page?: string; done?: string; error?: string }>;
 }) {
   await requireRole("ADMIN");
-  const { r, done, error } = await searchParams;
+  const { r, q, page: pageRaw, done, error } = await searchParams;
   const filter = r && ["PENDING", "APPROVED", "REJECTED"].includes(r) ? r : undefined;
+  const keyword = (q ?? "").trim();
+  const page = parsePage(pageRaw);
 
-  const demands = await db.demand.findMany({
-    where: filter ? { reviewStatus: filter } : undefined,
-    include: { subject: true, parent: true, _count: { select: { applications: true } } },
-    orderBy: [{ reviewStatus: "asc" }, { createdAt: "desc" }],
-    take: 200,
-  });
+  const where = {
+    ...(filter ? { reviewStatus: filter } : {}),
+    ...(keyword
+      ? {
+          OR: [
+            { code: { contains: keyword } },
+            { parent: { name: { contains: keyword } } },
+            { subject: { name: { contains: keyword } } },
+            { region: { contains: keyword } },
+            { description: { contains: keyword } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, demands] = await Promise.all([
+    db.demand.count({ where }),
+    db.demand.findMany({
+      where,
+      include: { subject: true, parent: true, _count: { select: { applications: true } } },
+      orderBy: [{ reviewStatus: "asc" }, { createdAt: "desc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+
+  const filterHref = (v?: string) => {
+    const sp = new URLSearchParams();
+    if (keyword) sp.set("q", keyword);
+    if (v) sp.set("r", v);
+    const qs = sp.toString();
+    return qs ? `/admin/demands?${qs}` : "/admin/demands";
+  };
 
   return (
     <div className="space-y-8">
@@ -43,11 +75,21 @@ export default async function AdminDemandsPage({
         </div>
       )}
 
+      <form className="flex flex-wrap gap-3 items-end" action="/admin/demands">
+        <div>
+          <label className="label" htmlFor="q">搜索单号 / 家长 / 科目 / 地区</label>
+          <input id="q" name="q" defaultValue={keyword} className="input !w-64" placeholder="如：单号 / 数学 / 姓名" />
+        </div>
+        {filter && <input type="hidden" name="r" value={filter} />}
+        <button className="btn btn-sm">搜索</button>
+        {(keyword || filter) && <Link href="/admin/demands" className="btn btn-sm">清除</Link>}
+      </form>
+
       <div className="flex flex-wrap gap-2">
-        <Link href="/admin/demands" className={`btn btn-sm ${!filter ? "btn-primary" : ""}`}>全部</Link>
-        <Link href="/admin/demands?r=PENDING" className={`btn btn-sm ${filter === "PENDING" ? "btn-primary" : ""}`}>待审核</Link>
-        <Link href="/admin/demands?r=APPROVED" className={`btn btn-sm ${filter === "APPROVED" ? "btn-primary" : ""}`}>已通过</Link>
-        <Link href="/admin/demands?r=REJECTED" className={`btn btn-sm ${filter === "REJECTED" ? "btn-primary" : ""}`}>未通过</Link>
+        <Link href={filterHref()} className={`btn btn-sm ${!filter ? "btn-primary" : ""}`}>全部</Link>
+        <Link href={filterHref("PENDING")} className={`btn btn-sm ${filter === "PENDING" ? "btn-primary" : ""}`}>待审核</Link>
+        <Link href={filterHref("APPROVED")} className={`btn btn-sm ${filter === "APPROVED" ? "btn-primary" : ""}`}>已通过</Link>
+        <Link href={filterHref("REJECTED")} className={`btn btn-sm ${filter === "REJECTED" ? "btn-primary" : ""}`}>未通过</Link>
       </div>
 
       <div className="space-y-4">
@@ -88,6 +130,14 @@ export default async function AdminDemandsPage({
           </div>
         ))}
       </div>
+
+      <Pagination
+        basePath="/admin/demands"
+        params={{ q: keyword || undefined, r: filter }}
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+      />
     </div>
   );
 }

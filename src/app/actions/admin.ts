@@ -11,7 +11,7 @@ import { push } from "@/lib/notify";
 import { orderCode } from "@/lib/codes";
 
 export async function auditTutorAction(fd: FormData) {
-  await requireRole("ADMIN");
+  const admin = await requireRole("ADMIN");
   const tutorId = String(fd.get("tutorId") ?? "");
   const decision = String(fd.get("decision") ?? "");
   const note = String(fd.get("note") ?? "").trim();
@@ -30,18 +30,29 @@ export async function auditTutorAction(fd: FormData) {
   } else {
     redirect("/admin/audits?error=1");
   }
+  await writeAdminAudit({
+    actorId: admin.uid,
+    actorName: admin.name,
+    actorRole: admin.role,
+    targetId: tutor.userId,
+    targetEmail: tutor.user.email,
+    targetRole: tutor.user.role,
+    action: decision === "APPROVE" ? "AUDIT_TUTOR_APPROVE" : "AUDIT_TUTOR_REJECT",
+    detail: `tutor=${tutor.user.name}${note ? `; note=${note}` : ""}`,
+  });
   revalidatePath("/admin/audits");
+  revalidatePath("/admin/logs");
   revalidatePath("/tutors");
   redirect(`/admin/audits?done=${decision === "APPROVE" ? "approve" : "reject"}`);
 }
 
 export async function reviewDemandAction(fd: FormData) {
-  await requireRole("ADMIN");
+  const admin = await requireRole("ADMIN");
   const demandId = String(fd.get("demandId") ?? "");
   const decision = String(fd.get("decision") ?? "");
   const note = String(fd.get("note") ?? "").trim();
 
-  const demand = await db.demand.findUnique({ where: { id: demandId }, include: { subject: true } });
+  const demand = await db.demand.findUnique({ where: { id: demandId }, include: { subject: true, parent: true } });
   if (!demand || demand.reviewStatus !== "PENDING") {
     redirect("/admin/demands?error=1");
   }
@@ -55,17 +66,28 @@ export async function reviewDemandAction(fd: FormData) {
   } else {
     redirect("/admin/demands?error=1");
   }
+  await writeAdminAudit({
+    actorId: admin.uid,
+    actorName: admin.name,
+    actorRole: admin.role,
+    targetId: demand.parentId,
+    targetEmail: demand.parent.email,
+    targetRole: demand.parent.role,
+    action: decision === "APPROVE" ? "REVIEW_DEMAND_APPROVE" : "REVIEW_DEMAND_REJECT",
+    detail: `demand=${demand.code}（${demand.subject.name}）${note ? `; note=${note}` : ""}`,
+  });
   revalidatePath("/admin/demands");
+  revalidatePath("/admin/logs");
   revalidatePath("/tutor/demands");
   redirect(`/admin/demands?done=${decision === "APPROVE" ? "approve" : "reject"}`);
 }
 
 export async function adminMatchAction(fd: FormData) {
-  await requireRole("ADMIN");
+  const admin = await requireRole("ADMIN");
   const demandId = String(fd.get("demandId") ?? "");
   const tutorId = String(fd.get("tutorId") ?? "");
 
-  const demand = await db.demand.findUnique({ where: { id: demandId }, include: { subject: true } });
+  const demand = await db.demand.findUnique({ where: { id: demandId }, include: { subject: true, parent: true } });
   const tutor = await db.tutorProfile.findUnique({ where: { id: tutorId }, include: { user: true } });
   if (!demand || !tutor) return;
   if (demand.status !== "OPEN" || demand.reviewStatus !== "APPROVED") return;
@@ -105,8 +127,20 @@ export async function adminMatchAction(fd: FormData) {
     ...pending.map((p) => push(p.tutor.userId, "APPLICATION", `你对 ${demand.code}（${demand.subject.name}）的报名此次未能成行，感谢参与。`, "/tutor/applications")),
   ]);
 
+  await writeAdminAudit({
+    actorId: admin.uid,
+    actorName: admin.name,
+    actorRole: admin.role,
+    targetId: demand.parentId,
+    targetEmail: demand.parent.email,
+    targetRole: demand.parent.role,
+    action: "ADMIN_MATCH",
+    detail: `order=${order.code}; demand=${demand.code}（${demand.subject.name}）; tutor=${tutor.user.name}`,
+  });
+
   revalidatePath("/admin/recommends");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/logs");
   redirect("/admin/recommends?done=1");
 }
 
@@ -146,7 +180,7 @@ async function callLoginappReset(ssoSub: string | null, newPassword: string): Pr
   }
 }
 
-async function writeResetAudit(data: {
+async function writeAdminAudit(data: {
   actorId: string;
   actorName: string;
   actorRole: string;
@@ -168,7 +202,7 @@ async function writeResetAudit(data: {
         targetEmail: data.targetEmail,
         targetRole: data.targetRole,
         action: data.action,
-        detail: data.detail || "",
+        detail: (data.detail || "").slice(0, 2000),
         ip,
       },
     });
@@ -209,7 +243,7 @@ export async function adminResetPasswordAction(
     "/"
   );
 
-  await writeResetAudit({
+  await writeAdminAudit({
     actorId: admin.uid,
     actorName: admin.name,
     actorRole: admin.role,
@@ -221,6 +255,7 @@ export async function adminResetPasswordAction(
   });
 
   revalidatePath("/admin/users");
+  revalidatePath("/admin/logs");
   // 仅返回临时密码用于一次性展示，绝不落盘日志或拼进跳转 URL
   return { ok: true, tempPassword: newPw };
 }
@@ -273,7 +308,7 @@ export async function deleteUserAction(
   // 删除用户：级联移除 tutorProfile / notifications（demands 已清理，applications 随之级联）
   await db.user.delete({ where: { id: target.id } });
 
-  await writeResetAudit({
+  await writeAdminAudit({
     actorId: admin.uid,
     actorName: admin.name,
     actorRole: admin.role,
@@ -285,5 +320,6 @@ export async function deleteUserAction(
   });
 
   revalidatePath("/admin/users");
+  revalidatePath("/admin/logs");
   return { ok: true };
 }

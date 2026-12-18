@@ -4,8 +4,11 @@ import { requireRole } from "@/lib/auth";
 import { fmtDate } from "@/lib/constants";
 import ResetPasswordButton from "@/components/admin/ResetPasswordButton";
 import DeleteUserButton from "@/components/admin/DeleteUserButton";
+import Pagination, { parsePage } from "@/components/admin/Pagination";
 
 export const metadata = { title: "用户管理 · 学桥" };
+
+const PAGE_SIZE = 20;
 
 const ROLE_BADGE: Record<string, { label: string; cls: string }> = {
   PARENT: { label: "家长", cls: "badge" },
@@ -16,18 +19,45 @@ const ROLE_BADGE: Record<string, { label: string; cls: string }> = {
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ role?: string; deleted?: string }>;
+  searchParams: Promise<{ role?: string; q?: string; page?: string; deleted?: string }>;
 }) {
   const admin = await requireRole("ADMIN");
-  const { role, deleted } = await searchParams;
+  const { role, q, page: pageRaw, deleted } = await searchParams;
   const filter = role && ["PARENT", "TUTOR", "ADMIN"].includes(role) ? role : undefined;
+  const keyword = (q ?? "").trim();
+  const page = parsePage(pageRaw);
 
-  const users = await db.user.findMany({
-    where: filter ? { role: filter } : undefined,
-    include: { tutorProfile: { include: { subjects: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  const where = {
+    ...(filter ? { role: filter } : {}),
+    ...(keyword
+      ? {
+          OR: [
+            { name: { contains: keyword } },
+            { email: { contains: keyword } },
+            { phone: { contains: keyword } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, users] = await Promise.all([
+    db.user.count({ where }),
+    db.user.findMany({
+      where,
+      include: { tutorProfile: { include: { subjects: true } } },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+
+  const roleHref = (r?: string) => {
+    const sp = new URLSearchParams();
+    if (keyword) sp.set("q", keyword);
+    if (r) sp.set("role", r);
+    const qs = sp.toString();
+    return qs ? `/admin/users?${qs}` : "/admin/users";
+  };
 
   return (
     <div className="space-y-8">
@@ -42,11 +72,29 @@ export default async function AdminUsersPage({
         </div>
       )}
 
+      <form className="flex flex-wrap gap-3 items-end" action="/admin/users">
+        <div>
+          <label className="label" htmlFor="q">搜索姓名 / 邮箱 / 电话</label>
+          <input
+            id="q"
+            name="q"
+            defaultValue={keyword}
+            className="input !w-64"
+            placeholder="如：张三 / example@mail.com"
+          />
+        </div>
+        {filter && <input type="hidden" name="role" value={filter} />}
+        <button className="btn btn-sm">搜索</button>
+        {(keyword || filter) && (
+          <Link href="/admin/users" className="btn btn-sm">清除</Link>
+        )}
+      </form>
+
       <div className="flex flex-wrap gap-2">
-        <Link href="/admin/users" className={`btn btn-sm ${!filter ? "btn-primary" : ""}`}>全部</Link>
-        <Link href="/admin/users?role=PARENT" className={`btn btn-sm ${filter === "PARENT" ? "btn-primary" : ""}`}>家长</Link>
-        <Link href="/admin/users?role=TUTOR" className={`btn btn-sm ${filter === "TUTOR" ? "btn-primary" : ""}`}>教员</Link>
-        <Link href="/admin/users?role=ADMIN" className={`btn btn-sm ${filter === "ADMIN" ? "btn-primary" : ""}`}>运营</Link>
+        <Link href={roleHref()} className={`btn btn-sm ${!filter ? "btn-primary" : ""}`}>全部</Link>
+        <Link href={roleHref("PARENT")} className={`btn btn-sm ${filter === "PARENT" ? "btn-primary" : ""}`}>家长</Link>
+        <Link href={roleHref("TUTOR")} className={`btn btn-sm ${filter === "TUTOR" ? "btn-primary" : ""}`}>教员</Link>
+        <Link href={roleHref("ADMIN")} className={`btn btn-sm ${filter === "ADMIN" ? "btn-primary" : ""}`}>运营</Link>
       </div>
 
       <div className="overflow-x-auto card">
@@ -84,9 +132,20 @@ export default async function AdminUsersPage({
                 </td>
               </tr>
             ))}
+            {users.length === 0 && (
+              <tr><td colSpan={7} className="text-center text-dim py-10">没有符合条件的用户</td></tr>
+            )}
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        basePath="/admin/users"
+        params={{ q: keyword || undefined, role: filter }}
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+      />
     </div>
   );
 }

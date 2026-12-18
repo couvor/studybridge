@@ -44,8 +44,9 @@
 :root.light {
   --bg: #f4f1ea;
   --fg: #17171b;
-  --surface: #e7e3d9;
-  --surface-2: #efece3;
+  /* 卡片改纯白（导航栏玻璃底 --glass-bg 不动）；两档都用白色，靠边框与阴影分层 */
+  --surface: #ffffff;
+  --surface-2: #ffffff;
   --accent: #1d67ea;
   --accent-soft: #4d7fe8;
   --mute: #5d594f;

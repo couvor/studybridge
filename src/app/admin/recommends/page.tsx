@@ -2,26 +2,35 @@ import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { adminMatchAction } from "@/app/actions/admin";
 import { fmtDate, MODE_LABEL } from "@/lib/constants";
+import Pagination, { parsePage } from "@/components/admin/Pagination";
+
+const PAGE_SIZE = 10;
 
 export const metadata = { title: "人工撮合 · 学桥" };
 
 export default async function AdminRecommendsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ subject?: string; done?: string }>;
+  searchParams: Promise<{ subject?: string; page?: string; done?: string }>;
 }) {
   await requireRole("ADMIN");
-  const { subject, done } = await searchParams;
+  const { subject, page: pageRaw, done } = await searchParams;
+  const page = parsePage(pageRaw);
 
-  const [openDemands, tutors, recentOrders] = await Promise.all([
+  const demandWhere = {
+    status: "OPEN",
+    reviewStatus: "APPROVED",
+    ...(subject ? { subject: { name: { contains: subject } } } : {}),
+  };
+
+  const [demandTotal, openDemands, tutors, recentOrders] = await Promise.all([
+    db.demand.count({ where: demandWhere }),
     db.demand.findMany({
-      where: {
-        status: "OPEN",
-        reviewStatus: "APPROVED",
-        ...(subject ? { subject: { name: { contains: subject } } } : {}),
-      },
+      where: demandWhere,
       include: { subject: true, parent: true, _count: { select: { applications: true } } },
       orderBy: { createdAt: "asc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
     }),
     db.tutorProfile.findMany({
       where: { auditStatus: "APPROVED" },
@@ -100,6 +109,14 @@ export default async function AdminRecommendsPage({
           );
         })}
       </div>
+
+      <Pagination
+        basePath="/admin/recommends"
+        params={{ subject: subject || undefined }}
+        page={page}
+        total={demandTotal}
+        pageSize={PAGE_SIZE}
+      />
 
       {recentOrders.length > 0 && (
         <section>

@@ -1,30 +1,56 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { auditTutorAction } from "@/app/actions/admin";
 import { fmtDate, MODE_LABEL } from "@/lib/constants";
+import { adminActionLabel } from "@/lib/adminActions";
+import Pagination, { parsePage } from "@/components/admin/Pagination";
+
+const PAGE_SIZE = 10;
 
 export const metadata = { title: "认证审核 · 学桥" };
 
 export default async function AdminAuditsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ done?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; done?: string; error?: string }>;
 }) {
   await requireRole("ADMIN");
-  const { done, error } = await searchParams;
+  const { q, page: pageRaw, done, error } = await searchParams;
+  const keyword = (q ?? "").trim();
+  const page = parsePage(pageRaw);
 
-  const queue = await db.tutorProfile.findMany({
-    where: { auditStatus: "PENDING" },
-    include: { user: true, subjects: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const queueWhere = {
+    auditStatus: "PENDING",
+    ...(keyword
+      ? {
+          OR: [
+            { user: { name: { contains: keyword } } },
+            { user: { email: { contains: keyword } } },
+            { university: { contains: keyword } },
+            { subjects: { some: { name: { contains: keyword } } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [queueTotal, queue] = await Promise.all([
+    db.tutorProfile.count({ where: queueWhere }),
+    db.tutorProfile.findMany({
+      where: queueWhere,
+      include: { user: true, subjects: true },
+      orderBy: { createdAt: "asc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
   const recent = await db.tutorProfile.findMany({
     where: { auditStatus: { in: ["APPROVED", "REJECTED"] } },
     include: { user: true },
     orderBy: { updatedAt: "desc" },
     take: 8,
   });
-  const auditLogs = await db.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 20 });
+  const auditLogs = await db.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 5 });
 
   return (
     <div className="space-y-10">
@@ -47,8 +73,21 @@ export default async function AdminAuditsPage({
         </div>
       )}
 
+      <form className="flex flex-wrap gap-3 items-end" action="/admin/audits">
+        <div>
+          <label className="label" htmlFor="q">搜索姓名 / 邮箱 / 学校 / 科目</label>
+          <input id="q" name="q" defaultValue={keyword} className="input !w-64" placeholder="如：姓名 / 大学 / 数学" />
+        </div>
+        <button className="btn btn-sm">搜索</button>
+        {keyword && <Link href="/admin/audits" className="btn btn-sm">清除</Link>}
+      </form>
+
       <div className="space-y-4">
-        {queue.length === 0 && <div className="card py-12 text-center text-[13.5px] text-dim">队列为空，所有材料都已处理 ✔</div>}
+        {queue.length === 0 && (
+          <div className="card py-12 text-center text-[13.5px] text-dim">
+            {keyword ? "没有符合条件的待审核教员" : "队列为空，所有材料都已处理 ✔"}
+          </div>
+        )}
         {queue.map((t) => (
           <div key={t.id} className="card p-6 lg:p-7">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -99,6 +138,14 @@ export default async function AdminAuditsPage({
         ))}
       </div>
 
+      <Pagination
+        basePath="/admin/audits"
+        params={{ q: keyword || undefined }}
+        page={page}
+        total={queueTotal}
+        pageSize={PAGE_SIZE}
+      />
+
       {recent.length > 0 && (
         <section>
           <p className="mono text-[10px] tracking-[0.28em] text-dim uppercase mb-4">Recent / 最近处理</p>
@@ -128,7 +175,10 @@ export default async function AdminAuditsPage({
 
       {auditLogs.length > 0 && (
         <section>
-          <p className="mono text-[10px] tracking-[0.28em] text-dim uppercase mb-4">Admin Audit / 管理操作日志</p>
+          <div className="flex items-center justify-between mb-4">
+            <p className="mono text-[10px] tracking-[0.28em] text-dim uppercase">Admin Audit / 最近操作日志</p>
+            <Link href="/admin/logs" className="mono text-[11px] text-accent-soft hover:underline">全部日志 →</Link>
+          </div>
           <div className="overflow-x-auto card">
             <table className="tbl">
               <thead>
@@ -138,7 +188,7 @@ export default async function AdminAuditsPage({
                 {auditLogs.map((a) => (
                   <tr key={a.id}>
                     <td className="mono text-[11px] text-dim">{fmtDate(a.createdAt)}</td>
-                    <td className="text-[13px]">{a.action === "RESET_PASSWORD" ? "重置密码" : a.action}</td>
+                    <td className="text-[13px]">{adminActionLabel(a.action)}</td>
                     <td className="text-mute">{a.actorName}</td>
                     <td className="mono text-[12px] text-dim">{a.targetEmail}</td>
                     <td><span className="badge">{a.targetRole}</span></td>

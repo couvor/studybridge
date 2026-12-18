@@ -1,27 +1,102 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { ORDER_STATUS, fmtDate } from "@/lib/constants";
+import Pagination, { parsePage } from "@/components/admin/Pagination";
 
 export const metadata = { title: "订单总览 · 学桥" };
 
-export default async function AdminOrdersPage() {
+const PAGE_SIZE = 20;
+
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
+}) {
   await requireRole("ADMIN");
-  const orders = await db.order.findMany({
-    include: {
-      parent: true,
-      tutor: { include: { user: true } },
-      demand: { include: { subject: true } },
-      _count: { select: { lessonLogs: true, reviews: true } },
-    },
-    orderBy: { startedAt: "desc" },
-    take: 200,
-  });
+  const { q, status, page: pageRaw } = await searchParams;
+  const keyword = (q ?? "").trim();
+  const filter =
+    status && ["ACTIVE", "FINISHED", "CANCELLED"].includes(status)
+      ? status
+      : undefined;
+  const page = parsePage(pageRaw);
+
+  const where = {
+    ...(filter ? { status: filter } : {}),
+    ...(keyword
+      ? {
+          OR: [
+            { code: { contains: keyword } },
+            { parent: { name: { contains: keyword } } },
+            { tutor: { user: { name: { contains: keyword } } } },
+            { demand: { subject: { name: { contains: keyword } } } },
+            { demand: { code: { contains: keyword } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, orders] = await Promise.all([
+    db.order.count({ where }),
+    db.order.findMany({
+      where,
+      include: {
+        parent: true,
+        tutor: { include: { user: true } },
+        demand: { include: { subject: true } },
+        _count: { select: { lessonLogs: true, reviews: true } },
+      },
+      orderBy: { startedAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+
+  const statusHref = (s?: string) => {
+    const sp = new URLSearchParams();
+    if (keyword) sp.set("q", keyword);
+    if (s) sp.set("status", s);
+    const qs = sp.toString();
+    return qs ? `/admin/orders?${qs}` : "/admin/orders";
+  };
 
   return (
     <div className="space-y-8">
       <div>
         <p className="mono text-[10px] tracking-[0.32em] text-dim uppercase">Orders / 订单总览</p>
         <h1 className="font-serifcn font-black text-3xl mt-3">全部撮合单</h1>
+      </div>
+
+      <form className="flex flex-wrap gap-3 items-end" action="/admin/orders">
+        <div>
+          <label className="label" htmlFor="q">搜索单号 / 家长 / 教员 / 科目</label>
+          <input
+            id="q"
+            name="q"
+            defaultValue={keyword}
+            className="input !w-64"
+            placeholder="如：单号 / 数学 / 姓名"
+          />
+        </div>
+        {filter && <input type="hidden" name="status" value={filter} />}
+        <button className="btn btn-sm">搜索</button>
+        {(keyword || filter) && (
+          <Link href="/admin/orders" className="btn btn-sm">清除</Link>
+        )}
+      </form>
+
+      <div className="flex flex-wrap gap-2">
+        <Link href={statusHref()} className={`btn btn-sm ${!filter ? "btn-primary" : ""}`}>全部</Link>
+        {Object.entries(ORDER_STATUS).map(([code, s]) => (
+          <Link
+            key={code}
+            href={statusHref(code)}
+            className={`btn btn-sm ${filter === code ? "btn-primary" : ""}`}
+          >
+            {s.label}
+          </Link>
+        ))}
       </div>
 
       <div className="overflow-x-auto card">
@@ -45,11 +120,19 @@ export default async function AdminOrdersPage() {
               </tr>
             ))}
             {orders.length === 0 && (
-              <tr><td colSpan={10} className="text-center text-dim py-10">还没有撮合单</td></tr>
+              <tr><td colSpan={10} className="text-center text-dim py-10">没有符合条件的撮合单</td></tr>
             )}
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        basePath="/admin/orders"
+        params={{ q: keyword || undefined, status: filter }}
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+      />
     </div>
   );
 }
