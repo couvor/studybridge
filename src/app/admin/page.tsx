@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
-import TrendChart from "@/components/TrendChart";
+import ComboChart from "@/components/ComboChart";
 import { adminActionLabel } from "@/lib/adminActions";
 import {
   readSiteTotal,
@@ -202,23 +202,12 @@ export default async function AdminHome() {
       </div>
 
       <section className="card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <p className="mono text-[10px] tracking-[0.25em] text-dim uppercase">
-            Trend / 近 {TREND_DAYS} 天业务趋势
-          </p>
-          <div className="flex gap-4 text-[11px] text-mute">
-            <span><i className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: "var(--accent)" }} />新增需求</span>
-            <span><i className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: "var(--ok)" }} />新增撮合单</span>
-            <span><i className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: "var(--warn)" }} />新增用户</span>
-          </div>
-        </div>
-        <TrendChart
+        <ComboChart
+          title={`近 ${TREND_DAYS} 天业务趋势`}
           labels={labels}
-          series={[
-            { name: "新增需求", color: "var(--accent)", values: trend.map((t) => t.demands) },
-            { name: "新增撮合单", color: "var(--ok)", values: trend.map((t) => t.orders) },
-            { name: "新增用户", color: "var(--warn)", values: trend.map((t) => t.users) },
-          ]}
+          line={{ name: "新增撮合单", unit: "单", values: trend.map((t) => t.orders) }}
+          line2={{ name: "新增用户", unit: "人", values: trend.map((t) => t.users) }}
+          bars={{ name: "新增需求", unit: "单", values: trend.map((t) => t.demands) }}
         />
       </section>
 

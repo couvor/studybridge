@@ -10,6 +10,8 @@ interface Props {
   title: string;
   labels: string[];
   line: Series;
+  /** 可选第二条曲线（与 line 共用左轴） */
+  line2?: Series;
   bars: Series;
   /** 左轴数值格式化（如流量转 MB），默认千分位 */
   formatLeft?: (v: number) => string;
@@ -52,7 +54,7 @@ function smoothPath(pts: { x: number; y: number }[]): string {
   return d;
 }
 
-export default function ComboChart({ title, labels, line, bars, formatLeft }: Props) {
+export default function ComboChart({ title, labels, line, line2, bars, formatLeft }: Props) {
   const W = 880;
   const H = 380;
   const padL = 64;
@@ -73,7 +75,7 @@ export default function ComboChart({ title, labels, line, bars, formatLeft }: Pr
     );
   }
 
-  const leftMax = niceMax(Math.max(...line.values));
+  const leftMax = niceMax(Math.max(...line.values, ...(line2?.values ?? [])));
   const rightMax = niceMax(Math.max(...bars.values));
   const slot = innerW / n;
   const x = (i: number) => padL + slot * (i + 0.5);
@@ -101,11 +103,18 @@ export default function ComboChart({ title, labels, line, bars, formatLeft }: Pr
         <text x={padL - 44} y={30} fontSize={13} fill="var(--dim)">{line.unit}</text>
         <text x={W - padR + 16} y={30} fontSize={13} fill="var(--dim)">{bars.unit}</text>
         <g fontSize={13.5} fill="var(--mute)">
-          <line x1={W / 2 - 150} y1={26} x2={W / 2 - 118} y2={26} stroke={LINE_COLOR} strokeWidth={2.5} />
-          <circle cx={W / 2 - 134} cy={26} r={5} fill="var(--surface)" stroke={LINE_COLOR} strokeWidth={2.5} />
-          <text x={W / 2 - 108} y={31}>{line.name}</text>
-          <rect x={W / 2 + 28} y={18} width={30} height={15} rx={4} fill={BAR_COLOR} />
-          <text x={W / 2 + 66} y={31}>{bars.name}</text>
+          <line x1={W / 2 - (line2 ? 215 : 150)} y1={26} x2={W / 2 - (line2 ? 183 : 118)} y2={26} stroke={LINE_COLOR} strokeWidth={2.5} />
+          <circle cx={W / 2 - (line2 ? 199 : 134)} cy={26} r={5} fill="var(--surface)" stroke={LINE_COLOR} strokeWidth={2.5} />
+          <text x={W / 2 - (line2 ? 173 : 108)} y={31}>{line.name}</text>
+          {line2 && (
+            <>
+              <line x1={W / 2 - 75} y1={26} x2={W / 2 - 43} y2={26} stroke="#d97706" strokeWidth={2.5} />
+              <circle cx={W / 2 - 59} cy={26} r={5} fill="var(--surface)" stroke="#d97706" strokeWidth={2.5} />
+              <text x={W / 2 - 33} y={31}>{line2.name}</text>
+            </>
+          )}
+          <rect x={W / 2 + (line2 ? 62 : 28)} y={18} width={30} height={15} rx={4} fill={BAR_COLOR} />
+          <text x={W / 2 + (line2 ? 100 : 66)} y={31}>{bars.name}</text>
         </g>
 
         {/* 网格 + 双轴刻度 */}
@@ -150,6 +159,23 @@ export default function ComboChart({ title, labels, line, bars, formatLeft }: Pr
             <title>{`${labels[i]} ${line.name} ${line.values[i].toLocaleString("zh-CN")}`}</title>
           </circle>
         ))}
+
+        {line2 && (
+          <>
+            <path
+              d={smoothPath(line2.values.map((v, i) => ({ x: x(i), y: yL(v) })))}
+              fill="none"
+              stroke="#d97706"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+            />
+            {line2.values.map((v, i) => (
+              <circle key={i} cx={x(i)} cy={yL(v)} r={4.5} fill="var(--surface)" stroke="#d97706" strokeWidth={2.5}>
+                <title>{`${labels[i]} ${line2.name} ${v.toLocaleString("zh-CN")}`}</title>
+              </circle>
+            ))}
+          </>
+        )}
 
         {/* 日期 */}
         {labels.map((lb, i) => (
