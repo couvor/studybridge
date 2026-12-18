@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <Navbar session={{ name: session.name, role: session.role }} unread={unread} />
       <div className="pt-24 flex-1 w-full">
         <div className="container-x py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-          <aside className="lg:col-span-2">
+          <aside className="lg:col-span-2 lg:self-start lg:sticky lg:top-28 lg:bg-surface lg:border lg:border-line lg:rounded-[14px] lg:p-3">
             <p className="mono text-[9px] tracking-[0.3em] text-dim uppercase mb-4 px-3.5">Admin / 运营后台</p>
             <SectionNav
               items={[
