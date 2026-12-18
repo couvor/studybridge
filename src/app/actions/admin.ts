@@ -262,7 +262,7 @@ export async function adminResetPasswordAction(
 
 // ---------- 删除用户（运营后台）----------
 
-// 删除账号：高危操作，必须二次验证（前端弹窗要求键入目标邮箱，服务端再次核对）。
+// 删除账号：前端二次点击确认（弹框核对对象后点确认删除）。
 // 禁止管理员删除自己；删除前先清理其作为家长/教员产生的撮合单与发布的求教单，避免外键约束失败；
 // 删除动作写入审计日志。删除不可逆。
 export async function deleteUserAction(
@@ -270,7 +270,6 @@ export async function deleteUserAction(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireRole("ADMIN");
   const targetId = String(fd.get("userId") ?? "").trim();
-  const confirmEmail = String(fd.get("confirmEmail") ?? "").trim();
   if (!targetId) return { ok: false, error: "缺少用户标识" };
   if (targetId === admin.uid) return { ok: false, error: "不能删除自己的账号" };
 
@@ -279,11 +278,6 @@ export async function deleteUserAction(
     include: { tutorProfile: true },
   });
   if (!target) return { ok: false, error: "用户不存在或已被删除" };
-
-  // 二次验证：键入的邮箱必须与目标账号完全一致
-  if (confirmEmail !== target.email) {
-    return { ok: false, error: "输入的邮箱与目标账号不一致，请重新核对" };
-  }
 
   // 统计将清理的关联数据（仅用于审计留痕）
   const [orderCount, demandCount] = await Promise.all([

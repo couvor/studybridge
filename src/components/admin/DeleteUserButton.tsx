@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteUserAction } from "@/app/actions/admin";
 
-// 删除用户：高危且不可逆。弹窗要求运营手动键入目标用户邮箱作为二次验证，
-// 完全一致后才放行；服务端 deleteUserAction 会再核对一次。
+// 删除用户：不可逆。二次点击确认——点「删除」弹框核对对象，再点「确认删除」执行。
 export default function DeleteUserButton({
   userId,
   userName,
@@ -20,19 +19,14 @@ export default function DeleteUserButton({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const matched = confirm.trim() === userEmail;
-
   async function handleConfirm() {
-    if (!matched) return;
     setLoading(true);
     setError(null);
     try {
       const fd = new FormData();
       fd.set("userId", userId);
-      fd.set("confirmEmail", confirm.trim());
       const res = await deleteUserAction(fd);
       if (res.ok) {
         setOpen(false);
@@ -50,7 +44,6 @@ export default function DeleteUserButton({
 
   function close() {
     setOpen(false);
-    setConfirm("");
     setError(null);
     setLoading(false);
   }
@@ -85,21 +78,6 @@ export default function DeleteUserButton({
               教员档案、求教单、撮合单、课时记录与评价。
             </p>
 
-            <div className="mt-6 border-t border-line pt-5">
-              <label className="label" htmlFor={`del-${userId}`}>
-                二次验证 / 键入该用户邮箱以确认
-              </label>
-              <input
-                id={`del-${userId}`}
-                className="input"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder={userEmail}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <p className="help mt-2">需与账号邮箱完全一致，「确认删除」才可点击。</p>
-            </div>
 
             {error && (
               <p className="text-[13px] mt-3 text-[#e0666a]">{error}</p>
@@ -111,9 +89,9 @@ export default function DeleteUserButton({
               </button>
               <button
                 type="button"
-                className={`btn flex-1 ${matched ? "btn-danger-solid" : ""}`}
+                className="btn flex-1 btn-danger-solid"
                 onClick={handleConfirm}
-                disabled={loading || !matched}
+                disabled={loading}
               >
                 {loading ? "删除中…" : "确认删除"}
               </button>
