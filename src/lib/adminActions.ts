@@ -7,6 +7,12 @@ export const ADMIN_ACTION_LABEL: Record<string, string> = {
   ADMIN_MATCH: "人工撮合",
   RESET_PASSWORD: "重置密码",
   DELETE_USER: "删除用户",
+  ANNOUNCEMENT_CREATE: "发布公告",
+  ANNOUNCEMENT_UPDATE: "编辑公告",
+  ANNOUNCEMENT_PUBLISH: "公告上线",
+  ANNOUNCEMENT_UNPUBLISH: "公告下线",
+  ANNOUNCEMENT_PIN: "公告置顶变更",
+  ANNOUNCEMENT_DELETE: "删除公告",
 };
 
 export function adminActionLabel(action: string): string {

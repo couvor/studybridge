@@ -2,6 +2,7 @@ import Link from "next/link";
 import Eyebrow from "@/components/Eyebrow";
 import { db } from "@/lib/db";
 import { CATEGORY_LABEL, CATEGORY_ORDER } from "@/lib/constants";
+import Announcements from "@/components/Announcements";
 
 export default async function HomePage() {
   const [tutorCount, demandCount, orderCount, ratingAgg, subjectCount] = await Promise.all([
@@ -58,6 +59,8 @@ export default async function HomePage() {
       </section>
 
       {/* ============ 01 定位 ============ */}
+            <Announcements audience="PUBLIC" />
+
       <section id="about" className="section-y border-t border-line relative overflow-hidden">
         <div className="container-x grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
           <div className="lg:col-span-7 reveal">

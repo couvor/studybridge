@@ -170,3 +170,19 @@ model AdminAuditLog {
 
   @@index([createdAt])
 }
+
+// 平台公告（运营后台发布，同步展示首页/家长端/教员端）。
+// audience: ALL 全部 | PARENT 仅家长 | TUTOR 仅教员；published=false 为草稿/下线。
+model Announcement {
+  id         String   @id @default(cuid())
+  title      String   @db.VarChar(200)
+  content    String   @db.VarChar(2000)
+  audience   String   @default("ALL")
+  pinned     Boolean  @default(false)
+  published  Boolean  @default(true)
+  authorName String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([published, pinned, createdAt])
+}

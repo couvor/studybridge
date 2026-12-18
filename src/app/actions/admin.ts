@@ -323,3 +323,95 @@ export async function deleteUserAction(
   revalidatePath("/admin/logs");
   return { ok: true };
 }
+
+// ---------- 平台公告（运营后台）----------
+
+function revalidateAnnouncements() {
+  revalidatePath("/admin/announcements");
+  revalidatePath("/admin/logs");
+  revalidatePath("/");
+  revalidatePath("/parent");
+  revalidatePath("/tutor");
+}
+
+export async function saveAnnouncementAction(fd: FormData) {
+  const admin = await requireRole("ADMIN");
+  const id = String(fd.get("id") ?? "");
+  const title = String(fd.get("title") ?? "").trim().slice(0, 200);
+  const content = String(fd.get("content") ?? "").trim().slice(0, 2000);
+  const audienceRaw = String(fd.get("audience") ?? "ALL");
+  const audience = ["ALL", "PARENT", "TUTOR"].includes(audienceRaw) ? audienceRaw : "ALL";
+  const pinned = fd.get("pinned") === "on";
+  const published = fd.get("published") === "on";
+  if (!title || !content) redirect("/admin/announcements?error=1");
+
+  const data = { title, content, audience, pinned, published, authorName: admin.name };
+  const saved = id
+    ? await db.announcement.update({ where: { id }, data })
+    : await db.announcement.create({ data });
+  await writeAdminAudit({
+    actorId: admin.uid,
+    actorName: admin.name,
+    actorRole: admin.role,
+    targetId: saved.id,
+    targetEmail: "",
+    targetRole: "ANNOUNCEMENT",
+    action: id ? "ANNOUNCEMENT_UPDATE" : "ANNOUNCEMENT_CREATE",
+    detail: `title=${title}; audience=${audience}; pinned=${pinned}; published=${published}`,
+  });
+  revalidateAnnouncements();
+  redirect("/admin/announcements?saved=1");
+}
+
+export async function toggleAnnouncementAction(fd: FormData) {
+  const admin = await requireRole("ADMIN");
+  const id = String(fd.get("id") ?? "");
+  const field = String(fd.get("field") ?? "");
+  const cur = await db.announcement.findUnique({ where: { id } });
+  if (!cur || (field !== "published" && field !== "pinned")) {
+    redirect("/admin/announcements");
+  }
+  const next = field === "published" ? !cur.published : !cur.pinned;
+  await db.announcement.update({
+    where: { id },
+    data: field === "published" ? { published: next } : { pinned: next },
+  });
+  await writeAdminAudit({
+    actorId: admin.uid,
+    actorName: admin.name,
+    actorRole: admin.role,
+    targetId: id,
+    targetEmail: "",
+    targetRole: "ANNOUNCEMENT",
+    action:
+      field === "published"
+        ? next
+          ? "ANNOUNCEMENT_PUBLISH"
+          : "ANNOUNCEMENT_UNPUBLISH"
+        : "ANNOUNCEMENT_PIN",
+    detail: `title=${cur.title}; ${field}=${next}`,
+  });
+  revalidateAnnouncements();
+  redirect("/admin/announcements");
+}
+
+export async function deleteAnnouncementAction(fd: FormData) {
+  const admin = await requireRole("ADMIN");
+  const id = String(fd.get("id") ?? "");
+  const cur = await db.announcement.findUnique({ where: { id } });
+  if (cur) {
+    await db.announcement.delete({ where: { id } });
+    await writeAdminAudit({
+      actorId: admin.uid,
+      actorName: admin.name,
+      actorRole: admin.role,
+      targetId: id,
+      targetEmail: "",
+      targetRole: "ANNOUNCEMENT",
+      action: "ANNOUNCEMENT_DELETE",
+      detail: `title=${cur.title}`,
+    });
+  }
+  revalidateAnnouncements();
+  redirect("/admin/announcements");
+}

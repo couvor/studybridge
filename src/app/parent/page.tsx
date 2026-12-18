@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Announcements from "@/components/Announcements";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { DEMAND_STATUS, REVIEW_STATUS, ORDER_STATUS, fmtDate } from "@/lib/constants";
@@ -37,6 +38,8 @@ export default async function ParentHome() {
           <Link href="/parent/demands/new" className="btn btn-primary btn-sm">＋ 发布新需求</Link>
         </div>
       </div>
+
+      <Announcements audience="PARENT" />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 border-x border-t border-line divide-x divide-line">
         {stats.map((st) => (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Announcements from "@/components/Announcements";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { AUDIT_STATUS, fmtDate } from "@/lib/constants";
@@ -56,6 +57,8 @@ export default async function TutorHome() {
           </div>
         </div>
       </div>
+
+      <Announcements audience="TUTOR" />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 border-x border-t border-line divide-x divide-line">
         {[

@@ -7,15 +7,19 @@ export type NavItem = { href: string; label: string; badge?: number };
 
 export default function SectionNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const isActive = (href: string) =>
-    pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+  // 高亮取最长匹配：否则 /admin 是所有后台子页的前缀，看板会永远亮着
+  const activeHref = items
+    .map((it) => it.href)
+    .filter((href) => pathname === href || pathname.startsWith(href + "/"))
+    .sort((a, b) => b.length - a.length)[0];
+  const isActive = (href: string) => href === activeHref;
 
   return (
     <>
       {/* 桌面侧栏 */}
       <nav className="hidden lg:flex flex-col gap-0.5 sticky top-28 w-full">
         {items.map((it) => (
-          <Link key={it.href} href={it.href} className={`side-link ${isActive(it.href) ? "active" : ""}`}>
+          <Link key={it.href} href={it.href} prefetch className={`side-link ${isActive(it.href) ? "active" : ""}`}>
             <span className="flex-1">{it.label}</span>
             {it.badge ? <span className="badge badge-accent !px-1.5 !py-0.5">{it.badge}</span> : null}
           </Link>
@@ -27,6 +31,7 @@ export default function SectionNav({ items }: { items: NavItem[] }) {
           <Link
             key={it.href}
             href={it.href}
+            prefetch
             className={`whitespace-nowrap text-[13px] px-3 py-2 border-b-2 -mb-[9px] transition-colors ${
               isActive(it.href)
                 ? "border-accent-soft text-fg"
