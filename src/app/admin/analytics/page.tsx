@@ -5,7 +5,7 @@ import {
   formatTraffic,
   formatNum,
 } from "@/lib/siteTotal";
-import TrendChart from "@/components/TrendChart";
+import ComboChart from "@/components/ComboChart";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "流量分析 · 学桥运营后台" };
@@ -73,41 +73,25 @@ export default async function AdminAnalyticsPage() {
             ))}
           </div>
 
-          <section className="card-2 p-6 space-y-2">
-            <p className="mono text-[10px] tracking-[0.25em] text-dim uppercase mb-2">
-              UV / IP 趋势
-            </p>
-            <TrendChart
+          <section className="card p-6">
+            <ComboChart
+              title={`近 ${days.length} 天访问趋势`}
               labels={labels}
-              series={[
-                { name: "UV", color: "var(--accent)", values: days.map((d) => d.uv) },
-                { name: "IP", color: "var(--accent-soft)", values: days.map((d) => d.ip) },
-              ]}
+              line={{ name: "访问量 PV", unit: "次", values: days.map((d) => d.pv) }}
+              bars={{ name: "访客 UV", unit: "人数", values: days.map((d) => d.uv) }}
             />
           </section>
 
-          <section className="card-2 p-6 space-y-2">
-            <p className="mono text-[10px] tracking-[0.25em] text-dim uppercase mb-2">
-              PV / 请求 趋势
-            </p>
-            <TrendChart
+          <section className="card p-6">
+            <ComboChart
+              title={`近 ${days.length} 天请求与流量`}
               labels={labels}
-              series={[
-                { name: "PV", color: "var(--accent)", values: days.map((d) => d.pv) },
-                { name: "请求", color: "var(--accent-soft)", values: days.map((d) => d.request) },
-              ]}
-            />
-          </section>
-
-          <section className="card-2 p-6 space-y-2">
-            <p className="mono text-[10px] tracking-[0.25em] text-dim uppercase mb-2">
-              流量趋势
-            </p>
-            <TrendChart
-              labels={labels}
-              series={[
-                { name: "流量", color: "var(--accent)", values: days.map((d) => d.traffic) },
-              ]}
+              line={{
+                name: "流量",
+                unit: "MB",
+                values: days.map((d) => Math.round((d.traffic / 1048576) * 10) / 10),
+              }}
+              bars={{ name: "请求数", unit: "次", values: days.map((d) => d.request) }}
             />
           </section>
 
