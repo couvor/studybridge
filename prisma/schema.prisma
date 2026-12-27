@@ -23,6 +23,8 @@ model User {
   ssoSub       String?        @unique
   authSource   String         @default("LOCAL")
   rolePending  Boolean        @default(false)
+  sessionVersion Int           @default(0)
+  ssoUsername   String?
   // 管理员重置密码后置位：下次本地登录强制先改密（SSO 账号的改密由 loginapp 负责）。
   forcePasswordChange Boolean  @default(false)
   createdAt    DateTime       @default(now())
@@ -141,6 +143,8 @@ model Review {
   rating     Int
   comment    String   @default("") @db.VarChar(2000)
   createdAt  DateTime @default(now())
+
+  @@unique([orderId, authorRole])
 }
 
 model Notification {

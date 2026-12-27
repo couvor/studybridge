@@ -3,7 +3,7 @@
 // 控制字符与任何含 scheme 的值。返回兜底 "/"。
 export function safeInternalPath(raw: string | null | undefined): string {
   const p = String(raw ?? "");
-  if (p.length > 0 && p.length <= 512 && p.startsWith("/") && !p.startsWith("//") && !p.includes("\\") && !p.includes(":")) {
+  if (p.length > 0 && p.length <= 512 && p.startsWith("/") && !p.startsWith("//") && !p.includes("\\") && !p.includes(":") && !/[\x00-\x20\x7f]/.test(p)) {
     return p;
   }
   return "/";

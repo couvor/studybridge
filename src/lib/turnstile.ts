@@ -75,7 +75,7 @@ async function verifyTurnstileOnly(
       hostname?: string;
       "error-codes"?: string[];
     };
-    if (secret === TEST_SECRET) return data.success === true;
+    if (secret === TEST_SECRET) return process.env.NODE_ENV !== "production" && data.success === true;
     if (data.success !== true) {
       console.warn(
         `[turnstile] verify failed: ${JSON.stringify(data["error-codes"] ?? [])} token(${tokenFingerprint(token)}) expectedAction="${expectedAction}"`
@@ -123,7 +123,7 @@ async function verifyHcaptchaOnly(token: string): Promise<boolean> {
       console.warn(`[hcaptcha] verify failed: ${JSON.stringify(data["error-codes"] ?? [])} token(${tokenFingerprint(token)})`);
       return false;
     }
-    if (data.hostname && !hcaptchaHostOk(data.hostname)) {
+    if (!hcaptchaHostOk(data.hostname)) {
       console.warn(`[hcaptcha] hostname rejected: "${data.hostname}"`);
       return false;
     }

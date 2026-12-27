@@ -11,10 +11,10 @@ const UPLOAD_DIR = path.join(process.cwd(), "uploads");
 // 认证材料的鉴访问：仅管理员与材料本人
 export async function GET(_req: Request, { params }: { params: Promise<{ name: string }> }) {
   const session = await getSession();
-  if (!session) return new NextResponse("Unauthorized", { status: 401 });
+  if (!session || session.rp || session.mcp) return new NextResponse("Unauthorized", { status: 401 });
 
   const { name } = await params;
-  if (!/^[\w.-]+$/.test(name) || name.includes("..")) {
+  if (!/^[\w.-]+$/.test(name) || name.includes("..") || name.startsWith("staging-")) {
     return new NextResponse("Bad request", { status: 400 });
   }
 
@@ -51,9 +51,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ name: s
       // 类型只来自扩展名白名单；白名单外一律 octet-stream + 强制下载，
       // 配合 nosniff 防止浏览器把上传内容嗅探成 HTML/脚本（存储型 XSS / webshell）
       "Content-Type": mime ?? "application/octet-stream",
-      ...(mime ? {} : { "Content-Disposition": "attachment" }),
+      ...(!mime || ext === ".pdf" ? { "Content-Disposition": "attachment" } : {}),
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": "private, no-store",
     },
   });
 }

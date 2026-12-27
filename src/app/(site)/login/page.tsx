@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSession, homeByRole } from "@/lib/auth";
 
 export const metadata = { title: "登录 · 学桥" };
 
@@ -17,6 +19,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  const session = await getSession();
+  if (session) redirect(session.mcp ? "/account/change-password" : session.rp ? "/welcome" : homeByRole(session.role));
   const { error } = await searchParams;
   const issuer = process.env.SSO_ISSUER ?? "https://login.mingyanginfo.com";
 

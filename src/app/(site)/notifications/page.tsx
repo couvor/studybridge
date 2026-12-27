@@ -10,6 +10,8 @@ export const metadata = { title: "通知中心 · 学桥" };
 export default async function NotificationsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mcp) redirect("/account/change-password");
+  if (session.rp) redirect("/welcome");
 
   const items = await db.notification.findMany({
     where: { userId: session.uid },

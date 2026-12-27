@@ -43,7 +43,7 @@ export function cosKey(name: string): string {
 // 生成浏览器直传用的预签名 PUT URL（5 分钟有效，仅此一个对象、仅 PUT）。
 // contentType 会签进签名：浏览器上传时必须带一致的 Content-Type 头，
 // 类型不符 COS 直接 403，防止任意内容借道签名 URL 进桶。
-export function presignPutUrl(name: string, contentType: string): Promise<string> {
+export function presignPutUrl(name: string, contentType: string, size: number): Promise<string> {
   return new Promise((resolve, reject) => {
     cos().getObjectUrl(
       {
@@ -53,7 +53,7 @@ export function presignPutUrl(name: string, contentType: string): Promise<string
         Method: "PUT",
         Sign: true,
         Expires: 300,
-        Headers: { "Content-Type": contentType },
+        Headers: { "Content-Type": contentType, "Content-Length": size },
       },
       (err, data) => (err ? reject(err) : resolve(data.Url))
     );
@@ -61,10 +61,10 @@ export function presignPutUrl(name: string, contentType: string): Promise<string
 }
 
 // 服务端读取对象（供鉴权后的查看接口转发）
-export function getObjectBuffer(name: string): Promise<Buffer> {
+export function getObjectBuffer(name: string, limit?: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     cos().getObject(
-      { Bucket: bucket(), Region: region(), Key: cosKey(name) },
+      { Bucket: bucket(), Region: region(), Key: cosKey(name), ...(limit ? { Range: `bytes=0-${limit}` } : {}) },
       (err, data) => (err ? reject(err) : resolve(data.Body as Buffer))
     );
   });
@@ -93,5 +93,16 @@ export function objectExists(name: string): Promise<boolean> {
       { Bucket: bucket(), Region: region(), Key: cosKey(name) },
       (err) => resolve(!err)
     );
+  });
+}
+
+/** Metadata before fetching the bounded range; reject unknown size. */
+export function inspectObject(name: string): Promise<{ size: number; contentType: string }> {
+  return new Promise((resolve, reject) => {
+    cos().headObject({ Bucket: bucket(), Region: region(), Key: cosKey(name) }, (err, data) => {
+      if (err) return reject(err);
+      const headers = data.headers ?? {};
+      resolve({ size: Number(headers["content-length"]), contentType: String(headers["content-type"] ?? "").toLowerCase() });
+    });
   });
 }

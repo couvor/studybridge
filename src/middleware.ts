@@ -1,7 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { verifySessionToken, verifyGateToken, SESSION_COOKIE, GATE_COOKIE } from "@/lib/jwt";
-
-const ROLE_HOME: Record<string, string> = { PARENT: "/parent", TUTOR: "/tutor", ADMIN: "/admin" };
+import { verifyGateToken, GATE_COOKIE } from "@/lib/jwt";
 
 // 反代部署下，Next 内部重构的 req.url 是 localhost:端口（不信任 Host 头），
 // 不能用于拼重定向地址；这里用显式的站点源（env 优先，头回退）来构造绝对 Location。
@@ -36,23 +34,8 @@ export async function middleware(req: NextRequest) {
     return redirectTo(req, "/");
   }
 
-  // ---- 第二道门：角色路由保护 ----
-  const session = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
-  const seg = pathname.split("/")[1];
-  // SSO 首登待选角色：进入任何角色区之前先去 /welcome
-  if (session?.rp && (seg === "parent" || seg === "tutor" || seg === "admin")) {
-    return redirectTo(req, "/welcome");
-  }
-  if ((seg === "parent" || seg === "tutor" || seg === "admin") && session?.role !== seg.toUpperCase()) {
-    return redirectTo(req, session ? ROLE_HOME[session.role] : "/login");
-  }
-  // 强制改密：必须改密的用户只放行改密页与登出，其余一律拦截
-  if (session?.mcp && pathname !== "/account/change-password" && pathname !== "/logout") {
-    return redirectTo(req, "/account/change-password");
-  }
-  if ((pathname === "/login" || pathname === "/register") && session) {
-    return redirectTo(req, session.rp ? "/welcome" : (ROLE_HOME[session.role] ?? "/"));
-  }
+  // Role and session checks belong to server-side layouts/actions using current DB state.
+  // A signed but revoked cookie must not redirect /login back into a protected route.
   return NextResponse.next();
 }
 

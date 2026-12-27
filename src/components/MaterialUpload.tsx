@@ -18,14 +18,16 @@ type Props = {
 
 export default function MaterialUpload({ kind, fieldName, keyField, label, uploaded }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const selection = useRef(0);
   const [key, setKey] = useState("");
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "failed">("idle");
   const [fileName, setFileName] = useState("");
   const [reason, setReason] = useState("");
 
   async function onPick(file: File | null) {
-    if (!file) return;
+    const requestId = ++selection.current;
     setKey("");
+    if (!file) {setStatus("idle");return;}
     setReason("");
     // 前端先行校验类型与大小（服务端签名与中转路径另有同款白名单兜底）
     if (!EXT_WHITELIST.test(file.name)) {
@@ -44,9 +46,10 @@ export default function MaterialUpload({ kind, fieldName, keyField, label, uploa
       const r = await fetch("/api/uploads/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, filename: file.name }),
+        body: JSON.stringify({ kind, filename: file.name, size: file.size }),
       });
       const d = await r.json();
+      if (requestId !== selection.current) return;
       if (!r.ok) {
         setStatus("failed");
         setReason(d?.error === "bad-ext" ? "仅支持 JPG / PNG / GIF / WebP / PDF" : "");
@@ -63,6 +66,7 @@ export default function MaterialUpload({ kind, fieldName, keyField, label, uploa
         body: file,
         headers: d.contentType ? { "Content-Type": d.contentType } : undefined,
       });
+      if (requestId !== selection.current) return;
       if (!put.ok) {
         setStatus("failed");
         return;
@@ -72,7 +76,7 @@ export default function MaterialUpload({ kind, fieldName, keyField, label, uploa
       // 已直传成功：清空原生文件输入，表单不再重复上传文件本体
       if (inputRef.current) inputRef.current.value = "";
     } catch {
-      setStatus("failed");
+      if (requestId === selection.current) setStatus("failed");
     }
   }
 

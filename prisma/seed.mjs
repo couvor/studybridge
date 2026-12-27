@@ -3,9 +3,16 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-// 生产安全守卫：seed 会清空重灌且含弱密码演示账号，生产环境必须显式声明才允许执行
-if (process.env.NODE_ENV === "production" && process.env.SEED_ALLOW_PRODUCTION !== "1") {
-  console.error("[seed] 拒绝执行：当前为生产环境。如确需重灌演示数据，请显式设置 SEED_ALLOW_PRODUCTION=1。");
+// Destructive fixture-only seed: independent of NODE_ENV, explicit opt-in, test DB name.
+const databaseUrl = process.env.DATABASE_URL;
+let fixtureUrl;
+try { fixtureUrl = new URL(databaseUrl); } catch {}
+if (process.env.NODE_ENV === "production" ||
+    process.env.SEED_ALLOW_DEMO_RESET !== "1" ||
+    !fixtureUrl || fixtureUrl.protocol !== "mysql:" ||
+    !["localhost", "127.0.0.1", "::1"].includes(fixtureUrl.hostname) ||
+    !/^studybridge_(test|demo)(_[a-z0-9]+)?$/i.test(fixtureUrl.pathname.slice(1))) {
+  console.error("[seed] 拒绝重灌：只允许显式授权的本地 studybridge_test / studybridge_demo 测试库");
   process.exit(1);
 }
 

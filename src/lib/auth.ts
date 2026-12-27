@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { db } from "./db";
+import { currentSession } from "./sessionPolicy";
 import { signSession, verifySessionToken, SESSION_COOKIE, type SessionPayload } from "./jwt";
 
 export type Session = SessionPayload;
@@ -12,7 +14,10 @@ export function cookieSecure() {
 
 export async function getSession(): Promise<Session | null> {
   const jar = await cookies();
-  return verifySessionToken(jar.get(SESSION_COOKIE)?.value);
+  const claim = await verifySessionToken(jar.get(SESSION_COOKIE)?.value);
+  if (!claim) return null;
+  const user = await db.user.findUnique({ where: { id: claim.uid }, select: { id: true, role: true, name: true, sessionVersion: true, rolePending: true, forcePasswordChange: true, authSource: true, ssoSub: true, ssoUsername: true } });
+  return currentSession(claim, user);
 }
 
 export async function setSessionCookie(p: SessionPayload) {
@@ -40,6 +45,8 @@ export function homeByRole(role: string) {
 export async function requireRole(role: Session["role"]): Promise<Session> {
   const s = await getSession();
   if (!s) redirect("/login");
+  if (s.mcp) redirect("/account/change-password");
+  if (s.rp) redirect("/welcome");
   if (s.role !== role) redirect(homeByRole(s.role));
   return s;
 }

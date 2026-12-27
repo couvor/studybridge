@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 
 export async function markAllReadAction() {
   const session = await getSession();
-  if (!session) return;
+  if (!session || session.mcp || session.rp) return;
   await db.notification.updateMany({
     where: { userId: session.uid, read: false },
     data: { read: true },

@@ -45,8 +45,8 @@ export default async function AdminHome() {
     topTutors,
     recentLogs,
   ] = await Promise.all([
-    db.tutorProfile.count({ where: { auditStatus: "PENDING" } }),
-    db.demand.count({ where: { reviewStatus: "PENDING" } }),
+    db.tutorProfile.count({ where: { auditStatus: "PENDING", studentCardUrl: {not:""}, transcriptUrl: {not:""}, user: {role:"TUTOR"} } }),
+    db.demand.count({ where: { reviewStatus: "PENDING", status:"OPEN" } }),
     db.demand.count({ where: { status: "OPEN", reviewStatus: "APPROVED" } }),
     db.order.count({ where: { status: "ACTIVE" } }),
     db.order.count({ where: { status: "FINISHED" } }),
