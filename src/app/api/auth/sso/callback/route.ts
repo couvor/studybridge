@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { setSessionCookie, homeByRole } from "@/lib/auth";
 import { consumeSsoState } from "@/lib/ssoState";
+import { isSsoAdmin } from "@/lib/sessionPolicy";
 
 export const dynamic = "force-dynamic";
 
@@ -78,11 +79,7 @@ export async function GET(req: Request) {
 
   // 运营白名单：SSO_ADMIN_USERNAMES（逗号分隔的明旸账号用户名，不区分大小写）。
   // 命中者自动成为 ADMIN、跳过选身份，直进后台；本地 admin@mingyanginfo.com 保留为备用通道。
-  const adminUsernames = (process.env.SSO_ADMIN_USERNAMES ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  const isAdmin = adminUsernames.includes(username.toLowerCase());
+  const isAdmin = isSsoAdmin(sub, username);
 
   let user = await db.user.findUnique({ where: { ssoSub: sub } });
   if (!user) {
@@ -94,6 +91,7 @@ export async function GET(req: Request) {
     user = await db.user.create({
       data: {
         ssoSub: sub,
+        ssoUsername: username,
         authSource: "SSO",
         rolePending: !isAdmin,
         role: isAdmin ? "ADMIN" : "PARENT", // 非运营账号为临时占位，/welcome 选择后覆盖
@@ -104,16 +102,24 @@ export async function GET(req: Request) {
       },
     });
   } else {
-    // 白名单账号（含此前以其他角色登录过的）：升级为运营、跳过选身份
+    // Re-evaluate SSO-derived authority; the independent LOCAL admin path is untouched.
     if (isAdmin && (user.role !== "ADMIN" || user.rolePending)) {
       user = await db.user.update({
         where: { id: user.id },
-        data: { role: "ADMIN", rolePending: false },
+        data: { role: "ADMIN", rolePending: false, sessionVersion: { increment: 1 } },
+      });
+    } else if (!isAdmin && user.role === "ADMIN" && user.authSource === "SSO") {
+      const profile = await db.tutorProfile.findUnique({ where: { userId: user.id }, select: { id: true } });
+      const hasParentHistory = await db.demand.count({ where: { parentId: user.id } });
+      user = await db.user.update({
+        where: { id: user.id },
+        data: { role: profile ? "TUTOR" : "PARENT", rolePending: !profile && !hasParentHistory, sessionVersion: { increment: 1 } },
       });
     }
     // 资料自愈：每次登录同步明旸账号侧联系方式。
     // 电话直接同步；邮箱须已验证且未被其他账号占用（email 是本站唯一登录标识）。
-    const patch: { phone?: string; email?: string } = {};
+    const patch: { phone?: string; email?: string; ssoUsername?: string } = {};
+    if (user.ssoUsername !== username) patch.ssoUsername = username;
     if (ssoPhone && ssoPhone !== user.phone) patch.phone = ssoPhone;
     if (ssoEmailVerified && ssoEmail && ssoEmail !== user.email) {
       const clash = await db.user.findUnique({ where: { email: ssoEmail } });
@@ -129,6 +135,8 @@ export async function GET(req: Request) {
     role: user.role as "PARENT" | "TUTOR" | "ADMIN",
     name: user.name,
     rp: user.rolePending,
+    sv: user.sessionVersion,
+    mcp: user.forcePasswordChange,
   });
-  return redirectTo(user.rolePending ? "/welcome" : homeByRole(user.role));
+  return redirectTo(user.forcePasswordChange ? "/account/change-password" : user.rolePending ? "/welcome" : homeByRole(user.role));
 }

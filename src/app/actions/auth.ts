@@ -63,9 +63,10 @@ export async function loginAction(fd: FormData) {
     uid: user.id,
     role: user.role as "PARENT" | "TUTOR" | "ADMIN",
     name: user.name,
+    sv: user.sessionVersion,
     ...(user.forcePasswordChange ? { mcp: true } : {}),
   });
-  redirect(homeByRole(user.role));
+  redirect(user.forcePasswordChange ? "/account/change-password" : homeByRole(user.role));
 }
 
 export async function registerAction(fd: FormData) {
@@ -83,8 +84,8 @@ export async function registerAction(fd: FormData) {
   if (!(await verifyTurnstile(fd.get("cf-turnstile-response"), "sb-register"))) {
     return back("captcha");
   }
-  if (!name || !email || !password) return back("empty");
-  if (password.length < 6) return back("short");
+  if (!name || name.length > 191 || !email || email.length > 191 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !password) return back("empty");
+  if (password.length < 8 || Buffer.byteLength(password,"utf8") > 72) return back("short");
   const exists = await db.user.findUnique({ where: { email } });
   if (exists) return back("exists");
 
@@ -98,7 +99,7 @@ export async function registerAction(fd: FormData) {
       ...(role === "TUTOR" ? { tutorProfile: { create: {} } } : {}),
     },
   });
-  await setSessionCookie({ uid: user.id, role: user.role as "TUTOR", name: user.name });
+  await setSessionCookie({ uid: user.id, role: user.role as "PARENT" | "TUTOR", name: user.name, sv: user.sessionVersion });
   redirect(role === "TUTOR" ? "/tutor/profile" : "/parent");
 }
 
@@ -125,16 +126,18 @@ export async function chooseRoleAction(fd: FormData) {
   if (!s) redirect("/login");
   if (!s.rp) redirect(homeByRole(s.role));
   const role = String(fd.get("role") ?? "PARENT") === "TUTOR" ? "TUTOR" : "PARENT";
-  const existingProfile = await db.tutorProfile.findUnique({ where: { userId: s.uid } });
-  await db.user.update({
-    where: { id: s.uid },
-    data: {
-      role,
-      rolePending: false,
-      ...(role === "TUTOR" && !existingProfile ? { tutorProfile: { create: {} } } : {}),
-    },
+  if (s.mcp) redirect("/account/change-password");
+  const changed = await db.$transaction(async tx => {
+    const claim = await tx.user.updateMany({
+      where: { id: s.uid, rolePending: true, sessionVersion: s.sv, authSource: "SSO" },
+      data: { role, rolePending: false, sessionVersion: { increment: 1 } },
+    });
+    if (!claim.count) return false;
+    if (role === "TUTOR") await tx.tutorProfile.upsert({ where: {userId: s.uid}, create: {userId: s.uid}, update: {} });
+    return true;
   });
-  await setSessionCookie({ uid: s.uid, role, name: s.name });
+  if (!changed) redirect("/login");
+  await setSessionCookie({ uid: s.uid, role, name: s.name, sv: s.sv + 1 });
   redirect(homeByRole(role));
 }
 
@@ -142,17 +145,18 @@ export async function chooseRoleAction(fd: FormData) {
 export async function changePasswordAction(fd: FormData) {
   const s = await getSession();
   if (!s) redirect("/login");
-  if (!s.mcp) redirect(homeByRole(s.role));
+  if (!s.mcp) redirect(s.rp ? "/welcome" : homeByRole(s.role));
   const newPw = String(fd.get("password") ?? "");
   const newPw2 = String(fd.get("password2") ?? "");
-  if (newPw.length < 8 || newPw !== newPw2) {
+  if (newPw.length < 8 || Buffer.byteLength(newPw,"utf8") > 72 || newPw !== newPw2) {
     redirect("/account/change-password?error=1");
   }
-  await db.user.update({
-    where: { id: s.uid },
-    data: { passwordHash: await bcrypt.hash(newPw, 10), forcePasswordChange: false },
+  const changed = await db.user.updateMany({
+    where: { id: s.uid, sessionVersion: s.sv, forcePasswordChange: true, authSource: "LOCAL" },
+    data: { passwordHash: await bcrypt.hash(newPw, 10), forcePasswordChange: false, sessionVersion: { increment: 1 } },
   });
+  if (!changed.count) redirect("/login");
   // 重新签发会话（去掉 mcp 标记），即可正常进入系统
-  await setSessionCookie({ uid: s.uid, role: s.role, name: s.name });
+  await setSessionCookie({ uid: s.uid, role: s.role, name: s.name, sv: s.sv + 1 });
   redirect(homeByRole(s.role));
 }

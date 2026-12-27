@@ -7,8 +7,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const session = await requireRole("ADMIN");
   const [unread, pendingAudits, pendingDemands] = await Promise.all([
     db.notification.count({ where: { userId: session.uid, read: false } }),
-    db.tutorProfile.count({ where: { auditStatus: "PENDING" } }),
-    db.demand.count({ where: { reviewStatus: "PENDING" } }),
+    db.tutorProfile.count({ where: { auditStatus: "PENDING", studentCardUrl: {not:""}, transcriptUrl: {not:""}, user: {role:"TUTOR"} } }),
+    db.demand.count({ where: { reviewStatus: "PENDING", status:"OPEN" } }),
   ]);
 
   return (

@@ -8,6 +8,7 @@ export const metadata = { title: "选择身份 · 学桥" };
 export default async function WelcomePage() {
   const s = await getSession();
   if (!s) redirect("/login");
+  if (s.mcp) redirect("/account/change-password");
   if (!s.rp) redirect(homeByRole(s.role));
 
   return (

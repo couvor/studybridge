@@ -22,6 +22,7 @@ export default async function AdminDemandsPage({
 
   const where = {
     ...(filter ? { reviewStatus: filter } : {}),
+    ...(filter === "PENDING" ? { status:"OPEN" } : {}),
     ...(keyword
       ? {
           OR: [
@@ -116,7 +117,7 @@ export default async function AdminDemandsPage({
                   </p>
                 )}
               </div>
-              {d.reviewStatus === "PENDING" && (
+              {d.reviewStatus === "PENDING" && d.status === "OPEN" && (
                 <form action={reviewDemandAction} className="card-2 p-4 space-y-3 w-full sm:w-64 shrink-0">
                   <input type="hidden" name="demandId" value={d.id} />
                   <input name="note" className="input !text-[13px]" placeholder="驳回理由（驳回时填写）" />

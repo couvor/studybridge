@@ -28,6 +28,7 @@ export default async function TutorProfilePage({
     items: subjects.filter((x) => x.category === c),
   })).filter((g) => g.items.length > 0);
   const status = AUDIT_STATUS[profile.auditStatus];
+  const hasMaterials = !!(profile.studentCardUrl && profile.transcriptUrl);
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -38,7 +39,7 @@ export default async function TutorProfilePage({
       )}
       {saved && (
         <div className="card-2 border-l-2 !border-l-accent px-5 py-4">
-          <p className="text-[13.5px]">档案已保存。{profile.auditStatus === "PENDING" ? "认证材料已提交，等待平台人工核验。" : "修改即时生效。"}</p>
+          <p className="text-[13.5px]">档案已保存。{profile.auditStatus === "PENDING" ? hasMaterials ? "认证材料已提交，等待平台人工核验。" : "请补齐认证材料后等待平台核验。" : "修改即时生效。"}</p>
         </div>
       )}
 
@@ -46,13 +47,13 @@ export default async function TutorProfilePage({
         <p className="mono text-[10px] tracking-[0.32em] text-dim uppercase">Profile / 档案与认证</p>
         <div className="flex flex-wrap items-center gap-3 mt-3">
           <h1 className="font-serifcn font-black text-3xl">我的教员档案</h1>
-          <span className={status?.cls}>{status?.label}</span>
+          <span className={status?.cls}>{profile.auditStatus === "PENDING" && !hasMaterials ? "待提交材料" : status?.label}</span>
         </div>
         {profile.auditStatus === "REJECTED" && profile.auditNote && (
           <p className="text-[12.5px] text-[#e0666a] mt-2">驳回原因：{profile.auditNote}</p>
         )}
         <p className="text-[13px] leading-[1.9] text-mute mt-3">
-          认证通过后，档案将公开展示在教员库。上传新的认证材料会触发重新审核，仅编辑文字不影响认证状态。
+          认证通过后，档案将公开展示在教员库。上传新的认证材料或修改姓名、学校、专业、年级会触发重新审核；其他资料可直接更新。
         </p>
       </div>
 

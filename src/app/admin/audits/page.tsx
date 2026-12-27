@@ -22,6 +22,9 @@ export default async function AdminAuditsPage({
 
   const queueWhere = {
     auditStatus: "PENDING",
+    studentCardUrl: {not:""},
+    transcriptUrl: {not:""},
+    user: {role:"TUTOR"},
     ...(keyword
       ? {
           OR: [
@@ -126,9 +129,10 @@ export default async function AdminAuditsPage({
 
                 <form action={auditTutorAction} className="card-2 p-4 space-y-3">
                   <input type="hidden" name="tutorId" value={t.id} />
+                  <input type="hidden" name="reviewedAt" value={t.updatedAt.toISOString()} />
                   <input name="note" className="input !text-[13px]" placeholder="驳回理由（驳回时填写）" />
                   <div className="flex gap-2">
-                    <button name="decision" value="APPROVE" className="btn btn-sm btn-primary flex-1">通过认证</button>
+                    <button name="decision" value="APPROVE" disabled={!t.studentCardUrl || !t.transcriptUrl} className="btn btn-sm btn-primary flex-1">通过认证</button>
                     <button name="decision" value="REJECT" className="btn btn-sm btn-danger flex-1">驳回</button>
                   </div>
                 </form>

@@ -11,7 +11,7 @@ export default async function ChangePasswordPage({
 }) {
   const s = await getSession();
   if (!s) redirect("/login");
-  if (!s.mcp) redirect(homeByRole(s.role));
+  if (!s.mcp) redirect(s.rp ? "/welcome" : homeByRole(s.role));
   const { error } = await searchParams;
 
   return (

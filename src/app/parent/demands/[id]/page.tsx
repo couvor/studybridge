@@ -160,7 +160,7 @@ export default async function DemandDetailPage({
                     <div className="flex lg:flex-col gap-2 shrink-0">
                       <form action={acceptApplicationAction}>
                         <input type="hidden" name="applicationId" value={app.id} />
-                        <button className="btn btn-sm btn-primary w-full lg:w-auto">接受报名</button>
+                        <button disabled={t.auditStatus !== "APPROVED" || demand.reviewStatus !== "APPROVED"} className="btn btn-sm btn-primary w-full lg:w-auto">接受报名</button>
                       </form>
                       <form action={rejectApplicationAction}>
                         <input type="hidden" name="applicationId" value={app.id} />
